@@ -453,6 +453,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onStop() {
         super.onStop()
         saveCurrentReadingPosition()
+        screenSaverHandler.removeCallbacks(screenSaverRunnable)
+        dismissScreenSaver()
     }
 
     private fun markChapterAsRead(chapIdx: Int) {
