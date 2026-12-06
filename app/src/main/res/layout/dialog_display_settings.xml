@@ -192,6 +192,40 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- 음성 재생 속도 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="음성 재생 속도"
+            android:textStyle="bold"
+            android:textColor="#0F172A"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="2dp">
+
+            <SeekBar
+                android:id="@+id/ttsSpeedSeekBar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="15" />
+            <TextView
+                android:id="@+id/ttsSpeedValue"
+                android:layout_width="45dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:text="1.0배"
+                android:textColor="#334155"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- 시작 지연 시간 -->
         <TextView
             android:layout_width="wrap_content"
@@ -223,6 +257,29 @@
                 android:textColor="#334155"
                 android:textSize="13sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 화면 절전 모드 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="10dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="화면 절전 (20초 후 검은 화면)"
+                android:textStyle="bold"
+                android:textColor="#0F172A"
+                android:textSize="14sp" />
+
+            <Switch
+                android:id="@+id/screenSaverSwitch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
     </LinearLayout>

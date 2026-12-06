@@ -17,6 +17,7 @@ class SettingsActivity : Activity() {
     private lateinit var settingsFontSpinner: Spinner
     private lateinit var readReferenceSwitch: Switch
     private lateinit var autoScrollSwitch: Switch
+    private lateinit var settingsScreenSaverSwitch: Switch
     private lateinit var saveOptionsButton: Button
     private lateinit var backButton: Button
 
@@ -43,6 +44,7 @@ class SettingsActivity : Activity() {
         settingsFontSpinner = findViewById(R.id.settingsFontSpinner)
         readReferenceSwitch = findViewById(R.id.readReferenceSwitch)
         autoScrollSwitch = findViewById(R.id.autoScrollSwitch)
+        settingsScreenSaverSwitch = findViewById(R.id.settingsScreenSaverSwitch)
         saveOptionsButton = findViewById(R.id.saveOptionsButton)
         backButton = findViewById(R.id.backButton)
 
@@ -60,6 +62,7 @@ class SettingsActivity : Activity() {
 
         readReferenceSwitch.isChecked = prefs.getBoolean("read_reference_enabled", true)
         autoScrollSwitch.isChecked = prefs.getBoolean("auto_scroll_enabled", true)
+        settingsScreenSaverSwitch.isChecked = prefs.getBoolean("screen_saver_enabled", false)
 
         saveOptionsButton.setOnClickListener {
             val editor = prefs.edit()
@@ -70,6 +73,7 @@ class SettingsActivity : Activity() {
             
             editor.putBoolean("read_reference_enabled", readReferenceSwitch.isChecked)
             editor.putBoolean("auto_scroll_enabled", autoScrollSwitch.isChecked)
+            editor.putBoolean("screen_saver_enabled", settingsScreenSaverSwitch.isChecked)
             editor.apply()
 
             Toast.makeText(this, "옵션이 저장되었습니다.", Toast.LENGTH_SHORT).show()

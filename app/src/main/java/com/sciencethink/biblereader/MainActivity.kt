@@ -22,6 +22,8 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Toast
+import android.widget.FrameLayout
+import android.widget.Switch
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -39,6 +41,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var playPauseToggleButton: ImageButton
     private lateinit var currentPositionTextView: TextView
     private lateinit var utilityIconButton: ImageButton
+
+    private lateinit var blackScreenOverlay: FrameLayout
+    private lateinit var blackScreenHintTextView: TextView
+    private val screenSaverHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val screenSaverRunnable = Runnable {
+        triggerScreenSaver()
+    }
+    private var isScreenSaverActive = false
 
     private var chapters: List<BibleChapter> = emptyList()
     private var koreanVoices: List<android.speech.tts.Voice> = emptyList()
@@ -91,6 +101,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         currentPositionTextView = findViewById(R.id.currentPositionTextView)
         utilityIconButton = findViewById(R.id.utilityIconButton)
 
+        blackScreenOverlay = findViewById(R.id.blackScreenOverlay)
+        blackScreenHintTextView = findViewById(R.id.blackScreenHintTextView)
+
+        blackScreenOverlay.setOnClickListener {
+            resetScreenSaverTimer()
+        }
+
         loadInitialAsset()
         applyDisplaySettings()
 
@@ -107,6 +124,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         textToSpeech = TextToSpeech(this, this)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        resetScreenSaverTimer()
+    }
+
+    private fun resetScreenSaverTimer() {
+        screenSaverHandler.removeCallbacks(screenSaverRunnable)
+        if (isScreenSaverActive) {
+            dismissScreenSaver()
+        }
+        val prefs = getSharedPreferences("bible_prefs", Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean("screen_saver_enabled", false)
+        if (enabled && isPlaying) {
+            screenSaverHandler.postDelayed(screenSaverRunnable, 20000L)
+        }
+    }
+
+    private fun triggerScreenSaver() {
+        val prefs = getSharedPreferences("bible_prefs", Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean("screen_saver_enabled", false)
+        if (!enabled || !isPlaying) return
+
+        isScreenSaverActive = true
+        blackScreenOverlay.visibility = View.VISIBLE
+        blackScreenHintTextView.alpha = 1.0f
+        blackScreenHintTextView.animate()
+            .alpha(0.0f)
+            .setDuration(2000L)
+            .setStartDelay(1000L)
+            .start()
+
+        val layoutParams = window.attributes
+        layoutParams.screenBrightness = 0.01f
+        window.attributes = layoutParams
+    }
+
+    private fun dismissScreenSaver() {
+        isScreenSaverActive = false
+        blackScreenOverlay.visibility = View.GONE
+        blackScreenHintTextView.animate().cancel()
+
+        val layoutParams = window.attributes
+        layoutParams.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = layoutParams
     }
 
     private fun showBibleSelectionDialog() {
@@ -205,6 +268,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val speedSeekBar = dialogView.findViewById<SeekBar>(R.id.displaySpeedSeekBar)
         val speedValue = dialogView.findViewById<TextView>(R.id.displaySpeedValue)
+
+        val ttsSpeedSeekBar = dialogView.findViewById<SeekBar>(R.id.ttsSpeedSeekBar)
+        val ttsSpeedValue = dialogView.findViewById<TextView>(R.id.ttsSpeedValue)
         
         val delaySeekBar = dialogView.findViewById<SeekBar>(R.id.delaySeekBar)
         val delayValue = dialogView.findViewById<TextView>(R.id.delayValue)
@@ -294,6 +360,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+
+        ttsSpeedSeekBar.max = 15
+        val savedTtsRate = prefs.getFloat("tts_speech_rate", 1.0f)
+        ttsSpeedSeekBar.progress = ((savedTtsRate - 0.5f) * 10f).toInt().coerceIn(0, 15)
+        ttsSpeedValue.text = String.format(java.util.Locale.US, "%.1f배", savedTtsRate)
+
+        ttsSpeedSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val rate = 0.5f + (progress * 0.1f)
+                ttsSpeedValue.text = String.format(java.util.Locale.US, "%.1f배", rate)
+                prefs.edit().putFloat("tts_speech_rate", rate).apply()
+                applyTtsSpeechRate()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
         
         delaySeekBar.max = 4 // 0, 1, 2, 3, 4 -> 0, 5, 10, 15, 20초
         val savedDelay = prefs.getInt("initial_delay_sec", 15)
@@ -309,6 +391,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+
+        val screenSaverSwitch = dialogView.findViewById<Switch>(R.id.screenSaverSwitch)
+        screenSaverSwitch.isChecked = prefs.getBoolean("screen_saver_enabled", false)
+        screenSaverSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("screen_saver_enabled", isChecked).apply()
+            resetScreenSaverTimer()
+        }
         
         fontValue.text = "${currentFont.toInt()}"
         
@@ -762,6 +851,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         isTtsReady = true
         setupVoiceFromPrefs()
+        applyTtsSpeechRate()
+    }
+
+    private fun applyTtsSpeechRate() {
+        if (!isTtsReady) return
+        try {
+            val prefs = getSharedPreferences("bible_prefs", Context.MODE_PRIVATE)
+            val speechRate = prefs.getFloat("tts_speech_rate", 1.0f)
+            textToSpeech.setSpeechRate(speechRate)
+        } catch (_: Exception) {
+        }
     }
 
     private fun setupVoiceFromPrefs() {
@@ -1054,6 +1154,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isPlaying = false
             isPaused = true
             stopSmoothAutoScroll()
+            screenSaverHandler.removeCallbacks(screenSaverRunnable)
+            dismissScreenSaver()
             playPauseToggleButton.setImageResource(R.drawable.ic_play)
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
@@ -1065,6 +1167,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             
             isPaused = false
             isPlaying = true
+            resetScreenSaverTimer()
             playPauseToggleButton.setImageResource(R.drawable.ic_pause)
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             
@@ -1080,6 +1183,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun playCurrentChapter(resuming: Boolean = false) {
         if (!isPlaying || currentChapterIndex >= chapters.size) return
+        resetScreenSaverTimer()
         highlightedLineIndex = null
         val chapter = chapters[currentChapterIndex]
         updateCurrentChapterDisplay()
@@ -1228,6 +1332,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         currentLineIndex = 0
         pausedScrollY = 0
         stopSmoothAutoScroll()
+        screenSaverHandler.removeCallbacks(screenSaverRunnable)
+        dismissScreenSaver()
         if (::textToSpeech.isInitialized) {
             textToSpeech.stop()
             textToSpeech.shutdown()
